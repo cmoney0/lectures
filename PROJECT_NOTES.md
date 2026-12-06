@@ -58,7 +58,7 @@ Changes since then:
 - `Lectures/Audio/AudioPipeline.swift`, `Lectures/Audio/LectureRecorder.swift`, `Lectures/Shared/LiveActivityPolicy.swift`, `Lectures/Views/SettingsView.swift`, `LecturesTests/LiveActivityPolicyTests.swift` (3 SilenceWatch tests).
 
 ### Tests / Verification
-- Not compiled here (no Xcode); first compile at Colby's next Cmd-R / `lectures-tf`. Threshold picked from the 12/6 file: a quiet room sits well above 0.0003.
+- Not compiled here (no Xcode); first compile at Colby's next Cmd-R / `lectures-tf`. Threshold is an estimate (~-70 dBFS; a quiet room is roughly -60 to -50 dBFS), not measured from the 12/6 file - tune if it false-alarms.
 
 ## 2026-11-05 - v1 app
 
