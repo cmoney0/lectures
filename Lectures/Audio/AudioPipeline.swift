@@ -22,12 +22,14 @@ final class AudioPipeline: @unchecked Sendable {
     private var onSpeechBuffer: ((AVAudioPCMBuffer) -> Void)?
     private let meter = OSAllocatedUnfairLock(initialState: Meter())
 
-    struct Meter { var frames: Int64 = 0; var level: Float = 0 }
+    struct Meter { var frames: Int64 = 0; var level: Float = 0; var peak: Float = 0 }
 
     /// Seconds recorded in this session (pauses don't count).
     var recordedSeconds: Double { Double(meter.withLock { $0.frames }) / Self.recordFormat.sampleRate }
     /// 0...1 input loudness for the meter.
     var level: Float { meter.withLock { $0.level } }
+    /// The loudest buffer since the last call (the silence watch reads it every heartbeat).
+    func takePeak() -> Float { meter.withLock { m in let p = m.peak; m.peak = 0; return p } }
 
     func start(folder: URL, speechFormat: AVAudioFormat?, onSpeechBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -106,6 +108,7 @@ final class AudioPipeline: @unchecked Sendable {
         meter.withLock { m in
             m.frames += Int64(recorded.frameLength)
             m.level = level
+            m.peak = max(m.peak, level)
         }
         if let speechConverter, let speechFormat {
             if let speech = Self.convert(recorded, with: speechConverter, to: speechFormat) { onSpeechBuffer?(speech) }

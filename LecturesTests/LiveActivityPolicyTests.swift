@@ -182,3 +182,34 @@ final class LiveActivityPolicyTests: XCTestCase {
         XCTAssertNil(decoded.stopping)
     }
 }
+
+/// 12/6 church recording: 40 min of silent mic while the app kept recording.
+final class SilenceWatchTests: XCTestCase {
+    let quiet: Float = 0.0001, voice: Float = 0.02
+
+    func testAlertsOnceAfterTwoSilentMinutes() {
+        var w = SilenceWatch(), t = Date(timeIntervalSince1970: 0)
+        var events: [SilenceWatch.Event?] = []
+        for _ in 0...12 { events.append(w.observe(peak: quiet, at: t)); t += 20 }
+        XCTAssertEqual(events.compactMap { $0 }, [.alert])
+        XCTAssertEqual(events.firstIndex(of: .alert), 6) // 120 s after the first silent beat
+        XCTAssertEqual(w.silentSeconds, 240, accuracy: 0.1)
+    }
+
+    func testSoundResetsAndRecovers() {
+        var w = SilenceWatch(), t = Date(timeIntervalSince1970: 0)
+        XCTAssertNil(w.observe(peak: quiet, at: t)); t += 60
+        XCTAssertNil(w.observe(peak: voice, at: t)); t += 60
+        XCTAssertNil(w.observe(peak: quiet, at: t)); t += 100
+        XCTAssertNil(w.observe(peak: quiet, at: t)); t += 20
+        XCTAssertEqual(w.observe(peak: quiet, at: t), .alert); t += 20
+        XCTAssertEqual(w.observe(peak: voice, at: t), .recovered); t += 20
+        XCTAssertNil(w.observe(peak: voice, at: t))
+    }
+
+    func testQuietRoomIsNotSilence() {
+        var w = SilenceWatch(), t = Date(timeIntervalSince1970: 0)
+        for _ in 0..<20 { XCTAssertNil(w.observe(peak: 0.001, at: t)); t += 20 }
+    }
+}
+

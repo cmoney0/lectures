@@ -37,6 +37,8 @@ final class LectureRecorder {
     private var watchdog: Task<Void, Never>?
     /// Heartbeats to LifeOS this recording (Settings > Last recording).
     private var heartbeats = HeartbeatLog()
+    /// Long stretches of a silent mic (SilenceWatch).
+    private var silence = SilenceWatch()
     /// The Live Activity's APNs token: LifeOS pushes "Recording stopped" with it.
     private var pushToken: String?
     private var tokenTask: Task<Void, Never>?
@@ -127,6 +129,7 @@ final class LectureRecorder {
         self.pipeline = pipeline
         current = target
         heartbeats = HeartbeatLog()
+        silence = SilenceWatch()
         observeSession()
         startActivity(title: target.title, lectureId: target.id)
         startPathMonitor()
@@ -372,6 +375,24 @@ final class LectureRecorder {
     /// changes on start / pause / resume / stop).
     private func heartbeat() {
         sendLive("recording")
+        checkSilence()
+    }
+
+    /// 2 minutes of a silent mic: tell Colby right away and restart the mic
+    /// (12/6: 40 minutes of the sermon came out silent, and nobody knew).
+    private func checkSilence() {
+        guard let pipeline, !isPaused else { return }
+        switch silence.observe(peak: pipeline.takePeak(), at: Date()) {
+        case .alert?:
+            SilenceAlert.post()
+            try? AVAudioSession.sharedInstance().setActive(true)
+            pipeline.restart()
+        case .recovered?:
+            SilenceAlert.clear()
+        case nil:
+            break
+        }
+        RecordingDiagnostics.saveSilence(silence.silentSeconds)
     }
 
     private func disarmWatchdog() {
@@ -439,6 +460,24 @@ final class LectureRecorder {
     }
 }
 
+/// "Lectures can't hear anything" - posted at once (not scheduled) by the silence watch.
+enum SilenceAlert {
+    static let id = "recording-silent"
+
+    static func post() {
+        let content = UNMutableNotificationContent()
+        content.title = "Lectures can't hear anything"
+        content.body = "The mic has been silent for 2 minutes. Check that the phone isn't covered and no other app is using the mic."
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    static func clear() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
+    }
+}
+
 /// What the last recording's heartbeat looked like (Settings > Diagnostics):
 /// a long max gap means iOS held back the app while the phone was locked.
 enum RecordingDiagnostics {
@@ -449,6 +488,10 @@ enum RecordingDiagnostics {
         UserDefaults.standard.set(try? JSONEncoder().encode(log), forKey: key)
         UserDefaults.standard.set(activity, forKey: activityKey)
     }
+
+    private static let silenceKey = "diag.silentSeconds"
+    static func saveSilence(_ seconds: TimeInterval) { UserDefaults.standard.set(seconds, forKey: silenceKey) }
+    static var silentSeconds: TimeInterval { UserDefaults.standard.double(forKey: silenceKey) }
 
     static var last: (log: HeartbeatLog, activity: String)? {
         guard let data = UserDefaults.standard.data(forKey: key),

@@ -76,6 +76,7 @@ struct SettingsView: View {
                     Section {
                         LabeledContent("Check-ins with LifeOS", value: "\(diag.log.delivered) of \(diag.log.beats)")
                         LabeledContent("Longest gap", value: Clock.string(diag.log.maxGap))
+                        LabeledContent("Silent mic", value: Clock.string(RecordingDiagnostics.silentSeconds))
                         LabeledContent("Live Activity", value: diag.activity)
                     } header: {
                         Text("Last recording")

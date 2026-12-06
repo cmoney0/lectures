@@ -38,11 +38,27 @@ Durable memory for every Claude session. Newest entries at the bottom of each se
 Last TestFlight build: **34** (cd9aa24, 2026-11-11, approved by Colby: "Okay build"). Shipped since build 24: review versions dropdown, AssemblyAI by default (Deepgram removed), Live Activity says "Recording stopped" only when LifeOS hears nothing for 75 s (push-driven, first Lectures build with Push Notifications), Settings > Last recording diagnostics, first unit tests.
 
 Changes since then:
+- "Lectures can't hear anything": after 2 min of a silent mic while recording, a notification right away and the mic restarts; Settings > Last recording shows silent-mic time (Colby via HQ, 2026-12-06, after the 12/6 sermon lost 40 min).
 - Lock Screen Live Activity is clear glass like LifeOS's (clear tint + light veil, system text colours; Reduce Transparency = near solid); the Dynamic Island stays black (Colby via HQ, 2026-11-20).
 - Stopping from the Live Activity no longer leaves the recording screen up when you open the app; a theme-color "New" badge on Home for reviews you haven't opened (dot on the class header when collapsed); Cards / Quiz tabs hidden when a review has none (sermons) (Colby via HQ, 2026-11-17).
 - Lock Screen Live Activity uses the theme color (Claude orange) for the recording dot, Stop button and its pulse; the Dynamic Island stays red (Colby via HQ, 2026-11-16).
 - Canvas count card at the top of Materials reviews (count + Yes / No on unsure sentences, saved to LifeOS; hides the plain "Canvas count" section) (Colby via School HQ, 2026-11-16).
 - Live Activity buttons react instantly: Pause / Play pulse (bloom, then a ring draws round and away, like the LifeOS habit logger); Stop pulses, the label turns "Saving lecture...", then "Saved - sending to Claude" with a check for ~2 s before it goes away (Colby via School HQ, 2026-11-14).
+
+## 2026-12-06 - Silent-mic alert
+
+### What Changed
+- HQ (Colby): the 12/6 church recording (42e33d0f) was blank 0:14-40:10. Cause: recording never stopped (57.5 min file, 3448 s, heartbeats to the end, AssemblyAI heard 3449 s) but the mic delivered near-silence for ~40 min - the file is 6.6 MB vs ~13.8 MB expected and both the live and AssemblyAI transcripts are empty there. Re-transcribing can't recover it.
+- New `SilenceWatch` (LiveActivityPolicy.swift): each 20 s heartbeat the recorder hands it the loudest level since the last beat (`AudioPipeline.takePeak()`); below 0.0003 RMS (~-70 dBFS) for 2 min = silent. It alerts once: a time-sensitive notification "Lectures can't hear anything" and a mic restart (`pipeline.restart()`); when sound returns the notification is cleared and it can alert again later. Silent time goes to Settings > Last recording ("Silent mic").
+
+### Why
+- Nobody knew the sermon wasn't being heard until the transcript came back.
+
+### Files Touched
+- `Lectures/Audio/AudioPipeline.swift`, `Lectures/Audio/LectureRecorder.swift`, `Lectures/Shared/LiveActivityPolicy.swift`, `Lectures/Views/SettingsView.swift`, `LecturesTests/LiveActivityPolicyTests.swift` (3 SilenceWatch tests).
+
+### Tests / Verification
+- Not compiled here (no Xcode); first compile at Colby's next Cmd-R / `lectures-tf`. Threshold picked from the 12/6 file: a quiet room sits well above 0.0003.
 
 ## 2026-11-05 - v1 app
 

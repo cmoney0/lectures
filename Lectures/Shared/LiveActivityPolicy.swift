@@ -94,3 +94,41 @@ struct HeartbeatLog: Codable, Equatable {
     /// Late enough that LifeOS would have called it lost (it heals on the next beat).
     var wouldLookLost: Bool { maxGap > LiveActivityPolicy.serverLostAfter }
 }
+
+/// "Lectures can't hear anything" (Colby's 12/6 church recording: 40 min of
+/// silent audio while the app kept recording - the mic delivered silence).
+/// Every heartbeat the recorder hands over the loudest level it heard; after
+/// `alertAfter` of near-zero input it alerts once (notification + mic restart),
+/// and again only after sound came back and went away again.
+struct SilenceWatch: Equatable {
+    /// RMS below this is "nothing" (~ -70 dBFS; a quiet room is ~ -60 to -50).
+    static let threshold: Float = 0.0003
+    static let alertAfter: TimeInterval = 120
+
+    enum Event: Equatable { case alert, recovered }
+
+    var silentSince: Date?
+    var alerted = false
+    /// Total silent time this recording (Settings > Last recording).
+    var silentSeconds: TimeInterval = 0
+    private var lastAt: Date?
+
+    mutating func observe(peak: Float, at now: Date) -> Event? {
+        defer { lastAt = now }
+        if peak >= Self.threshold {
+            let wasAlerted = alerted
+            silentSince = nil
+            alerted = false
+            return wasAlerted ? .recovered : nil
+        }
+        if let lastAt, silentSince != nil { silentSeconds += now.timeIntervalSince(lastAt) }
+        let since = silentSince ?? now
+        silentSince = since
+        if !alerted && now.timeIntervalSince(since) >= Self.alertAfter {
+            alerted = true
+            return .alert
+        }
+        return nil
+    }
+}
+
