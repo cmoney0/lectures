@@ -45,6 +45,14 @@ Changes since then:
 - Canvas count card at the top of Materials reviews (count + Yes / No on unsure sentences, saved to LifeOS; hides the plain "Canvas count" section) (Colby via School HQ, 2026-11-16).
 - Live Activity buttons react instantly: Pause / Play pulse (bloom, then a ring draws round and away, like the LifeOS habit logger); Stop pulses, the label turns "Saving lecture...", then "Saved - sending to Claude" with a check for ~2 s before it goes away (Colby via School HQ, 2026-11-14).
 
+## 2026-12-09 - New School HQ session id
+
+### What Changed
+- School HQ moved to `session_01Xw2SgT5MvauYk2o99P4sa4` (Colby). REVIEWER.md now points there; report to HQ with send_message.
+
+### Files Touched
+- `REVIEWER.md`.
+
 ## 2026-12-06 - Silent-mic alert
 
 ### What Changed
